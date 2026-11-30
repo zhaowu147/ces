@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FLEETING WORLD</title>
+<style>
+  :root{
+    --bg:#ECE9E4;
+    --ink:#1b1a18;
+    --model-h:min(74vh,120vw);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  body{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+  body.dragging{cursor:grabbing}
+
+  /* soft studio light */
+  .light{position:fixed;inset:0;pointer-events:none;
+    background:
+      radial-gradient(60% 55% at 50% 38%,rgba(255,255,255,.75),rgba(255,255,255,0) 70%),
+      radial-gradient(120% 80% at 50% 120%,rgba(120,110,95,.18),rgba(0,0,0,0) 60%)}
+
+  /* runway floor: perspective plane with lines flowing toward the viewer */
+  .floor{position:fixed;left:50%;bottom:-8vh;width:60vh;height:120vh;
+    transform:translateX(-50%) perspective(60vh) rotateX(78deg);transform-origin:50% 100%;
+    background:
+      linear-gradient(90deg,rgba(0,0,0,0) 0,rgba(0,0,0,.05) 50%,rgba(0,0,0,0) 100%),
+      repeating-linear-gradient(0deg,rgba(40,35,30,.07) 0 2px,rgba(0,0,0,0) 2px 9vh);
+    -webkit-mask-image:linear-gradient(to top,#000 10%,rgba(0,0,0,0) 85%);
+            mask-image:linear-gradient(to top,#000 10%,rgba(0,0,0,0) 85%);
+    animation:flow 1.1s linear infinite;pointer-events:none}
+  @keyframes flow{from{background-position:0 0,0 0}to{background-position:0 0,0 9vh}}
+
+  h1{position:fixed;top:clamp(18px,4.5vh,48px);left:0;right:0;text-align:center;
+    font-weight:300;font-size:clamp(14px,1.6vw,22px);letter-spacing:.62em;padding-left:.62em;z-index:200}
+  .cta{position:fixed;bottom:clamp(20px,5vh,52px);left:50%;transform:translateX(-50%);z-index:200;
+    color:var(--ink);text-decoration:none;font-size:clamp(11px,.9vw,13px);letter-spacing:.38em;padding:12px 4px 10px .38em;
+    border-bottom:1px solid rgba(27,26,24,.45);transition:letter-spacing .5s cubic-bezier(.2,.7,.2,1),border-color .4s}
+  .cta:hover{letter-spacing:.5em;border-color:var(--ink)}
+
+  /* stage */
+  #stage{position:fixed;inset:0}
+  .model{position:absolute;left:50%;top:50%;height:var(--model-h);aspect-ratio:247/716;
+    transform:translate(-50%,-50%);z-index:100;pointer-events:none;will-change:transform}
+  .model .walk{position:absolute;inset:0;will-change:transform}
+  .model img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+  .model .top{will-change:mask-image}
+  .shadow{position:absolute;left:50%;bottom:-1.2%;width:70%;height:3.4%;transform:translateX(-50%);
+    background:radial-gradient(closest-side,rgba(40,32,24,.32),rgba(40,32,24,0));filter:blur(2px)}
+
+  .card{position:absolute;left:0;top:0;will-change:transform,opacity,filter;pointer-events:none}
+  .card img{display:block;height:100%;width:auto;filter:drop-shadow(0 18px 22px rgba(40,30,20,.18))}
+
+  @media (prefers-reduced-motion:reduce){.floor{animation:none}}
+</style>
+</head>
+<body>
+<div class="light"></div>
+<div class="floor"></div>
+<h1>FLEETING WORLD</h1>
+
+<div id="stage">
+  <div class="model" id="model">
+    <div class="walk" id="walk">
+      <div class="shadow" id="shadow"></div>
+      <img class="base" id="imgBase" alt="" draggable="false">
+      <img class="top" id="imgTop" alt="" draggable="false">
+    </div>
+  </div>
+</div>
+
+<a class="cta" href="https://fleetingworld.com" target="_blank" rel="noopener">VISIT OFFICIAL SITE</a>
+
+<script>
+(() => {
+  const N = 6;
+  const looks = Array.from({length:N}, (_,i) => ({ garment:`assets/g${i+1}.webp`, model:`assets/m${i+1}.webp` }));
+  const STEP = Math.PI * 2 / N;
+
+  // preload
+  looks.forEach(l => { new Image().src = l.model; new Image().src = l.garment; });
+
+  const stage = document.getElementById('stage');
+  const modelEl = document.getElementById('model');
+  const walk = document.getElementById('walk');
+  const shadow = document.getElementById('shadow');
+  const imgBase = document.getElementById('imgBase');
+  const imgTop = document.getElementById('imgTop');
+
+  // cards
+  const cards = looks.map(l => {
+    const d = document.createElement('div'); d.className = 'card';
+    const im = document.createElement('img'); im.src = l.garment; im.alt = ''; im.draggable = false;
+    d.appendChild(im); stage.appendChild(d); return d;
+  });
+
+  /* ---------- orbit geometry ----------
+     Circle in its own plane, then:
+       tiltX  : front half dives low across the body, back half rises behind the shoulders
+       slantZ : oblique cut so the arc sweeps diagonally (large-perspective slanted dive arc)
+     Projected with a strong perspective for the "swoop" toward the viewer.               */
+  const TILT = 74 * Math.PI/180;   // how flat the ring lies
+  const SLANT = -13 * Math.PI/180; // oblique cut
+  let W, H, R, FOCAL, CX, CY, CARD_H, X0 = 0, ML = 0, MW = 1;
+  function layout(){
+    W = innerWidth; H = innerHeight;
+    const mr = modelEl.getBoundingClientRect(); const mh = mr.height; ML = mr.left; MW = mr.width;
+    R = Math.min(W * 0.40, mh * 0.56);
+    FOCAL = R * 4.2;
+    CX = W / 2;
+    CY = H / 2 - mh * 0.02;      // ring centred around the waist
+    CARD_H = mh * 0.24;
+    X0 = 0; X0 = point(0).x - CX;   // keep the front stop dead centre on the body
+  }
+  addEventListener('resize', layout);
+
+  function point(th){
+    // base circle: front at th=0 (z = +R toward viewer)
+    let x = R * Math.sin(th), y = 0, z = R * Math.cos(th);
+    // tilt about X: front goes down (screen +y), back goes up
+    let y1 = y*Math.cos(TILT) + z*Math.sin(TILT) * 0.36;   // keep vertical swing restrained
+    let z1 = -y*Math.sin(TILT) + z*Math.cos(TILT) + z*0.72;
+    // slant about Z
+    let x2 = x*Math.cos(SLANT) - y1*Math.sin(SLANT);
+    let y2 = x*Math.sin(SLANT) + y1*Math.cos(SLANT);
+    const s = FOCAL / (FOCAL - z1);
+    return { x: CX + x2*s - X0, y: CY + y2*s, z: z1, s };
+  }
+
+  /* ---------- motion: inertia, damping, magnetic snap, autoplay ---------- */
+  let phi = 0;            // ring rotation; card i is at front when phi = i*STEP
+  let vel = 0;
+  let dragging = false, lastX = 0, lastT = 0, idleSince = performance.now();
+  const DAMP = 0.93;      // inertia decay per frame (60fps)
+  const SNAP_K = 0.055;   // magnetic spring
+  const SNAP_D = 0.80;    // spring damping
+  const AUTO_DWELL = 2600;// ms resting on each look
+  let autoTarget = null, restSince = performance.now();
+
+  const nearest = p => Math.round(p / STEP) * STEP;
+
+  function down(x){ dragging = true; lastX = x; lastT = performance.now(); vel = 0; autoTarget = null; document.body.classList.add('dragging'); }
+  function move(x){
+    if(!dragging) return;
+    const now = performance.now(), dx = x - lastX, dt = Math.max(1, now - lastT);
+    const k = 2.4 / W * Math.PI;           // drag across screen ≈ 2.4π... scaled
+    phi -= dx * k * 0.5;
+    vel = -dx * k * 0.5 * (16 / dt);
+    lastX = x; lastT = now; idleSince = now;
+  }
+  function up(){ if(!dragging) return; dragging = false; idleSince = performance.now(); document.body.classList.remove('dragging'); }
+
+  addEventListener('pointerdown', e => { if(e.target.closest('.cta')) return; down(e.clientX); });
+  addEventListener('pointermove', e => move(e.clientX));
+  addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', up);
+  addEventListener('wheel', e => { vel += (e.deltaY + e.deltaX) * 0.00045; idleSince = performance.now(); autoTarget = null; }, {passive:true});
+  addEventListener('keydown', e => {
+    if(e.key === 'ArrowRight'){ autoTarget = nearest(phi) + STEP; idleSince = performance.now(); }
+    if(e.key === 'ArrowLeft'){ autoTarget = nearest(phi) - STEP; idleSince = performance.now(); }
+  });
+
+  const smooth = (a,b,t) => { t = Math.min(1, Math.max(0,(t-a)/(b-a))); return t*t*(3-2*t); };
+  const mod = (n,m) => ((n % m) + m) % m;
+
+  let lastBase = -1, lastTop = -1;
+  function frame(now){
+    // physics
+    if(!dragging){
+      const coasting = Math.abs(vel) > 0.004;
+      if(coasting){
+        phi += vel; vel *= DAMP;
+        restSince = now;
+      } else {
+        const target = autoTarget !== null ? autoTarget : nearest(phi);
+        const f = (target - phi) * SNAP_K;
+        vel = (vel + f) * SNAP_D;
+        phi += vel;
+        if(Math.abs(target - phi) < 0.0008 && Math.abs(vel) < 0.0004){
+          phi = target; vel = 0;
+          if(autoTarget !== null){ autoTarget = null; restSince = now; }
+        }
+        // autoplay: after user idle, step to the next look on a runway rhythm
+        if(autoTarget === null && now - idleSince > 3200 && now - restSince > AUTO_DWELL){
+          autoTarget = nearest(phi) + STEP;
+        }
+      }
+    }
+
+    // cards
+    const P = cards.map((c,i) => {
+      const th = i*STEP - phi;
+      const p = point(th);
+      // tangent for half-tangent streamline angle
+      const q = point(th + 0.01);
+      let tang = Math.atan2(q.y - p.y, q.x - p.x);
+      if(tang > Math.PI/2) tang -= Math.PI; if(tang < -Math.PI/2) tang += Math.PI; // direction-agnostic streamline
+      return {c, th, p, tang};
+    });
+    P.forEach(({c, th, p, tang}) => {
+      const depth = Math.cos(th);                 // 1 front, -1 back
+      const h = CARD_H * p.s;
+      const rotZ = tang * 0.5 * 180/Math.PI;      // half-tangent angle
+      const rotY = Math.sin(th) * -38;            // turn with the arc
+      c.style.height = h + 'px';
+      c.style.transform = `translate3d(${p.x}px,${p.y}px,0) translate(-50%,-50%) perspective(900px) rotateY(${rotY}deg) rotate(${rotZ}deg)`;
+      c.style.zIndex = depth > 0 ? 120 + Math.round(depth*50) : 50 + Math.round(depth*40);
+      c.style.opacity = (0.35 + 0.65 * smooth(-1, 0.6, depth)).toFixed(3);
+      c.style.filter = depth < 0 ? `blur(${(-depth*1.6).toFixed(2)}px) saturate(${(1+depth*0.3).toFixed(2)})` : 'none';
+    });
+
+    // outfit: seamless wipe tied to ring position
+    const pos = phi / STEP;
+    const a = Math.floor(pos), f = pos - a;
+    const iA = mod(a, N), iB = mod(a+1, N);
+    if(lastBase !== iA){ imgBase.src = looks[iA].model; lastBase = iA; }
+    if(lastTop !== iB){ imgTop.src = looks[iB].model; lastTop = iB; }
+    // the incoming garment card sweeps across the body; the new look is revealed right behind it
+    const cardB = P[iB].p, dir = Math.sin(P[iB].th) >= 0 ? 1 : -1;   // which side it comes from
+    const fromEdge = dir > 0 ? (ML + MW - cardB.x) / MW : (cardB.x - ML) / MW;  // 0..~0.5 as it reaches centre
+    const geo = Math.max(-0.2, Math.min(0.6, fromEdge));
+    const t = smooth(0.05, 1, f) > 0 ? 1 : 0;
+    const settle = smooth(0.72, 1, f);
+    const edge = ((geo + (1.15 - geo) * settle) * 100).toFixed(2);
+    const soft = 12;
+    const side = dir > 0 ? 'to left' : 'to right';
+    const g = `linear-gradient(${side}, #000 ${edge}%, rgba(0,0,0,0) ${(+edge + soft)}%)`;
+    imgTop.style.webkitMaskImage = g; imgTop.style.maskImage = g;
+    imgTop.style.opacity = t > 0 ? 1 : 0;
+
+    // walk cycle: step bob, hip sway, shadow breathing
+    const w = now / 1000 * Math.PI * 2 * 0.95;
+    const bob = Math.abs(Math.sin(w)) ;
+    const sway = Math.sin(w);
+    walk.style.transform = `translate3d(${(sway*0.35).toFixed(3)}%, ${(-bob*0.9).toFixed(3)}%, 0) rotate(${(sway*0.45).toFixed(3)}deg)`;
+    shadow.style.transform = `translateX(-50%) scaleX(${(1 - bob*0.08).toFixed(3)})`;
+    shadow.style.opacity = (0.85 - bob*0.2).toFixed(3);
+
+    requestAnimationFrame(frame);
+  }
+
+  const start = () => { layout(); requestAnimationFrame(frame); };
+  if(document.readyState === 'complete') start(); else addEventListener('load', start);
+})();
+</script>
+</body>
+</html>
