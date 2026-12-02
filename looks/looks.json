@@ -1,0 +1,74 @@
+[
+ {
+  "id": "a_front",
+  "photo": "a_front.jpg",
+  "pts": "a_front_pts.png",
+  "name": "奶油针织长裙",
+  "view": "正面",
+  "full": true
+ },
+ {
+  "id": "a_back",
+  "photo": "a_back.jpg",
+  "pts": "a_back_pts.png",
+  "name": "奶油针织长裙",
+  "view": "背面",
+  "full": true
+ },
+ {
+  "id": "a_detail",
+  "photo": "a_detail.jpg",
+  "pts": "a_detail_pts.png",
+  "name": "奶油针织长裙",
+  "view": "细节",
+  "full": false
+ },
+ {
+  "id": "b_front",
+  "photo": "b_front.jpg",
+  "pts": "b_front_pts.png",
+  "name": "抹茶绿缎面吊带裙",
+  "view": "正面",
+  "full": true
+ },
+ {
+  "id": "b_back",
+  "photo": "b_back.jpg",
+  "pts": "b_back_pts.png",
+  "name": "抹茶绿缎面吊带裙",
+  "view": "背面",
+  "full": true
+ },
+ {
+  "id": "b_detail",
+  "photo": "b_detail.jpg",
+  "pts": "b_detail_pts.png",
+  "name": "抹茶绿缎面吊带裙",
+  "view": "细节",
+  "full": false
+ },
+ {
+  "id": "c_front",
+  "photo": "c_front.jpg",
+  "pts": "c_front_pts.png",
+  "name": "驼色大衣 · 高领",
+  "view": "正面",
+  "full": true
+ },
+ {
+  "id": "c_back",
+  "photo": "c_back.jpg",
+  "pts": "c_back_pts.png",
+  "name": "驼色大衣 · 高领",
+  "view": "背面",
+  "full": true
+ },
+ {
+  "id": "c_detail",
+  "photo": "c_detail.jpg",
+  "pts": "c_detail_pts.png",
+  "name": "驼色大衣 · 高领",
+  "view": "细节",
+  "full": false
+ }
+]
