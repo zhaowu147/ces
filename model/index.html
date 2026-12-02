@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>模特资产 v1 · 预览</title>
+<style>
+html,body{margin:0;height:100%;background:#ebe7e1;overflow:hidden;font-family:-apple-system,"PingFang SC",sans-serif}
+canvas{display:block;touch-action:none}
+#ui{position:fixed;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+button{border:0;border-radius:20px;padding:9px 16px;background:rgba(255,255,255,.85);font-size:14px;color:#333}
+button.on{background:#333;color:#fff}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#777;font-size:14px;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
+</head><body>
+<div id="load">加载模型…</div>
+<div id="ui"><button id="tex" class="on">上色</button><button id="clay">白模</button><button id="rot" class="on">自动旋转</button><button id="face">看脸</button></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2)); r.setSize(innerWidth,innerHeight);
+r.outputColorSpace=THREE.LinearSRGBColorSpace; document.body.appendChild(r.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xebe7e1);
+const cam=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,0.01,50); cam.position.set(0,0.1,5.2);
+const ctl=new OrbitControls(cam,r.domElement); ctl.target.set(0,0,0); ctl.enableDamping=true; ctl.autoRotate=true; ctl.autoRotateSpeed=1.6;
+scene.add(new THREE.HemisphereLight(0xffffff,0xbbb4aa,1.6)); const d=new THREE.DirectionalLight(0xffffff,1.4); d.position.set(1,2,3); scene.add(d);
+const texMat=new THREE.MeshBasicMaterial({vertexColors:true});
+const clayMat=new THREE.MeshStandardMaterial({color:0xdedad4,roughness:.8});
+const meshes=[]; const L=new GLTFLoader(); let n=0;
+for(const f of ['body.glb','head.glb']) L.load(f,g=>{g.scene.traverse(o=>{if(o.isMesh){o.material=texMat;meshes.push(o)}});scene.add(g.scene);if(++n==2)document.getElementById('load').remove();});
+const $=id=>document.getElementById(id);
+$('tex').onclick=()=>{meshes.forEach(m=>m.material=texMat);$('tex').classList.add('on');$('clay').classList.remove('on')};
+$('clay').onclick=()=>{meshes.forEach(m=>m.material=clayMat);$('clay').classList.add('on');$('tex').classList.remove('on')};
+$('rot').onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$('rot').classList.toggle('on')};
+let close=false;$('face').onclick=()=>{close=!close;$('face').classList.toggle('on');$('face').textContent=close?'看全身':'看脸';
+ ctl.target.set(0,close?0.82:0,0); cam.position.set(0,close?0.84:0.1,close?1.1:5.2);};
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
+r.setAnimationLoop(()=>{ctl.update();r.render(scene,cam)});
+</script></body></html>
