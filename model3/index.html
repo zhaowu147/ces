@@ -71,8 +71,9 @@ let nude=false;$('nude').onclick=()=>{nude=!nude;meshes.forEach(m=>{if(m.name!==
 let posing=false,t0=0;$('pose').onclick=()=>{posing=!posing;t0=performance.now();$('pose').classList.toggle('on');if(!posing)Object.values(bones).forEach(b=>b.quaternion.copy(b.userData.q0));};
 const tmpQ=new THREE.Quaternion(),ax=new THREE.Vector3();
 function rotB(n,x,y,z,a){const b=bones[n];if(!b)return;ax.set(x,y,z).normalize();tmpQ.setFromAxisAngle(ax,a);b.quaternion.copy(b.userData.q0).multiply(tmpQ);}
+let AX=1; window.__ax=v=>AX=v; window.__bones=bones;
 function animate(){if(!posing)return;const t=(performance.now()-t0)/1000,s=Math.sin(t*1.6);
- rotB('upperarm01.R',0,0,1,0.6*(0.5+0.5*s)); rotB('lowerarm01.R',1,0,0,-0.9*(0.5+0.5*s)); rotB('head',0,1,0,0.25*Math.sin(t*0.8)); rotB('neck02',1,0,0,0.08*s);}
+ const k=0.5+0.5*s; rotB('upperarm01R',0,1,0,0.9*k); rotB('lowerarm01R',1,0,0,0.9*k);}
 $('rot').onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$('rot').classList.toggle('on')};
 let close=false;$('face').onclick=()=>{close=!close;$('face').classList.toggle('on');$('face').textContent=close?'看全身':'看脸';
  ctl.target.set(0,close?0.82:0,0); cam.position.set(0,close?0.84:0.1,close?1.1:5.2);};
