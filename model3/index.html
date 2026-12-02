@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>模特资产 v3 · 预览</title>
+<style>
+html,body{margin:0;height:100%;background:#ebe7e1;overflow:hidden;font-family:-apple-system,"PingFang SC",sans-serif}
+canvas{display:block;touch-action:none}
+#ui{position:fixed;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+button{border:0;border-radius:20px;padding:9px 16px;background:rgba(255,255,255,.85);font-size:14px;color:#333}
+button.on{background:#333;color:#fff}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#777;font-size:14px;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
+</head><body>
+<div id="load">加载模型…</div>
+<div id="ui"><button id="clay">白模</button><button id="nude">只看素体</button><button id="pose">动一下</button><button id="rot" class="on">旋转</button><button id="face">看脸</button></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2)); r.setSize(innerWidth,innerHeight);
+r.outputColorSpace=THREE.LinearSRGBColorSpace; document.body.appendChild(r.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xebe7e1);
+const cam=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,0.01,50); cam.position.set(0,0.1,5.2);
+const ctl=new OrbitControls(cam,r.domElement); ctl.target.set(0,0,0); ctl.enableDamping=true; ctl.autoRotate=true; ctl.autoRotateSpeed=1.6;
+scene.add(new THREE.HemisphereLight(0xffffff,0xbbb4aa,1.6)); const d=new THREE.DirectionalLight(0xffffff,1.4); d.position.set(1,2,3); scene.add(d);
+const clayMat=new THREE.MeshStandardMaterial({color:0xdedad4,roughness:.8});
+const meshes=[]; const texL=new THREE.TextureLoader();
+function makeMat(p){
+  const k=p.views.length, U={invS:{value:p.xf?1/p.xf.s:1},T:{value:new THREE.Vector3(...(p.xf?p.xf.t:[0,0,0]))}};
+  let fr='';
+  p.views.forEach((v,i)=>{const t=texL.load(v.tex);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.anisotropy=8;t.generateMipmaps=true;U['t'+i]={value:t};
+    const c=Math.cos(v.yaw*Math.PI/180).toFixed(6),s=Math.sin(v.yaw*Math.PI/180).toFixed(6);
+    const w=`vW${i>>2}.${'xyzw'[i&3]}`;
+    fr+=`{float px=${c}*vO.x+${s}*vO.z; vec2 uv=vec2((px*${v.s.toFixed(4)}+${v.ox.toFixed(3)})/${v.W}.0,(${v.oy.toFixed(3)}-vO.y*${v.s.toFixed(4)})/${v.H}.0);${v.mirror?'uv.x=1.0-uv.x;':''}
+      col+=${w}*texture2D(t${i},uv).rgb; sw+=${w};}\n`;});
+  const nv=p.kp/4;
+  const vs=`attribute vec4 vcol; ${[...Array(nv).keys()].map(i=>`attribute vec4 w${i}; varying vec4 vW${i};`).join('')}
+    uniform float invS; uniform vec3 T; varying vec3 vO; varying vec3 vC;
+    void main(){vO=(position-T)*invS; vC=vcol.rgb; ${[...Array(nv).keys()].map(i=>`vW${i}=w${i};`).join('')}
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+  const fs=`${p.views.map((v,i)=>`uniform sampler2D t${i};`).join('')} varying vec3 vO; varying vec3 vC; ${[...Array(nv).keys()].map(i=>`varying vec4 vW${i};`).join('')}
+    void main(){vec3 col=vec3(0.0); float sw=0.0; ${fr} col+=max(0.0,1.0-sw)*vC; gl_FragColor=vec4(col/max(sw,1.0),1.0);}`;
+  return new THREE.ShaderMaterial({uniforms:U,vertexShader:vs,fragmentShader:fs});
+}
+const meta=await (await fetch('parts.json')).json(); let texMat={};
+const gl=await new GLTFLoader().loadAsync('body.glb'); const body=gl.scene; let skinned;
+body.traverse(o=>{if(o.isSkinnedMesh){skinned=o; o.frustumCulled=false; const mp=o.material.map; mp.colorSpace=THREE.NoColorSpace; mp.anisotropy=8; const mt=new THREE.MeshBasicMaterial({map:mp,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4});
+const hv=meta.scan_head.views[0], hx=meta.scan_head.xf; const ph=texL.load(hv.tex); ph.flipY=false; ph.colorSpace=THREE.NoColorSpace; ph.anisotropy=8;
+mt.onBeforeCompile=sh=>{sh.uniforms.photo={value:ph};
+ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float _facew; varying float vFW; varying vec3 vO;')
+  .replace('#include <begin_vertex>',`#include <begin_vertex>\nvO=(position-vec3(${hx.t.join(',')}))/${hx.s.toFixed(6)}; vFW=_facew;`);
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D photo; varying float vFW; varying vec3 vO;')
+  .replace('#include <map_fragment>',`#include <map_fragment>\n{vec2 puv=vec2((vO.x*${hv.s.toFixed(4)}+${hv.ox.toFixed(3)})/${hv.W}.0,(${hv.oy.toFixed(3)}-vO.y*${hv.s.toFixed(4)})/${hv.H}.0); diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(photo,puv).rgb,clamp(vFW,0.0,1.0));}`);}; o.material=mt; texMat.body=mt; o.name='body'; meshes.push(o);}});
+scene.add(body);
+const bones={}; skinned.skeleton.bones.forEach(b=>{bones[b.name]=b; b.userData.q0=b.quaternion.clone();});
+await Promise.all(Object.entries(meta).map(async([name,p])=>{
+  const buf=await (await fetch(p.file)).arrayBuffer(); let o=0;
+  const pos=new Float32Array(buf,o,p.nv*3); o+=p.nv*12; const idx=new Uint32Array(buf,o,p.nf*3); o+=p.nf*12;
+  const W=new Uint8Array(buf,o,p.nv*p.kp); o+=p.nv*p.kp; const C=new Uint8Array(buf,o,p.nv*4);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setIndex(new THREE.BufferAttribute(idx,1));
+  for(let i=0;i<p.kp/4;i++){const a=new Uint8Array(p.nv*4);for(let v=0;v<p.nv;v++)for(let c=0;c<4;c++)a[v*4+c]=W[v*p.kp+i*4+c];g.setAttribute('w'+i,new THREE.BufferAttribute(a,4,true));}
+  g.setAttribute('vcol',new THREE.BufferAttribute(C,4,true)); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,makeMat(p)); m.name=name; texMat[name]=m.material; meshes.push(m); scene.add(m);
+}));
+document.getElementById('load').remove();
+const $=id=>document.getElementById(id);
+let clay=false;$('clay').onclick=()=>{clay=!clay;meshes.forEach(m=>m.material=clay?clayMat:texMat[m.name]);$('clay').classList.toggle('on')};
+let nude=false;$('nude').onclick=()=>{nude=!nude;meshes.forEach(m=>{if(m.name!=='body')m.visible=!nude});$('nude').classList.toggle('on')};
+let posing=false,t0=0;$('pose').onclick=()=>{posing=!posing;t0=performance.now();$('pose').classList.toggle('on');if(!posing)Object.values(bones).forEach(b=>b.quaternion.copy(b.userData.q0));};
+const tmpQ=new THREE.Quaternion(),ax=new THREE.Vector3();
+function rotB(n,x,y,z,a){const b=bones[n];if(!b)return;ax.set(x,y,z).normalize();tmpQ.setFromAxisAngle(ax,a);b.quaternion.copy(b.userData.q0).multiply(tmpQ);}
+function animate(){if(!posing)return;const t=(performance.now()-t0)/1000,s=Math.sin(t*1.6);
+ rotB('upperarm01.R',0,0,1,0.6*(0.5+0.5*s)); rotB('lowerarm01.R',1,0,0,-0.9*(0.5+0.5*s)); rotB('head',0,1,0,0.25*Math.sin(t*0.8)); rotB('neck02',1,0,0,0.08*s);}
+$('rot').onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$('rot').classList.toggle('on')};
+let close=false;$('face').onclick=()=>{close=!close;$('face').classList.toggle('on');$('face').textContent=close?'看全身':'看脸';
+ ctl.target.set(0,close?0.82:0,0); cam.position.set(0,close?0.84:0.1,close?1.1:5.2);};
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
+window.__cam=cam;window.__ctl=ctl;r.setAnimationLoop(()=>{animate();ctl.update();r.render(scene,cam)});
+</script></body></html>
