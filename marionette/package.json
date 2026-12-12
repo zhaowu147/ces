@@ -1,7 +1,0 @@
-{
-  "name": "marionette",
-  "private": true,
-  "type": "module",
-  "scripts": { "build": "node build.mjs", "dev": "DEV=1 node build.mjs" },
-  "devDependencies": { "three": "0.187.0", "esbuild": "0.28.2" }
-}
