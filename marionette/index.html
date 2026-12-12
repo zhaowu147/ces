@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>悬丝</title>
+<style>
+	:root { --gold: #d9b26a; }
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+	html, body { height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+	#stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+	body.playing #stage { cursor: none; }
+
+	/* 开场：一枚金色菱形，描边即加载进度；点击开演 */
+	#gate { position: fixed; inset: 0; display: grid; place-items: center; background: #000; border: 0; cursor: pointer;
+		transition: opacity 2.4s ease, visibility 2.4s; --p: 0; }
+	#gate svg { width: 88px; height: 88px; overflow: visible; }
+	#gate .track { stroke: rgba(217,178,106,.14); }
+	#gate .prog { stroke: var(--gold); stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p) * 100); transition: stroke-dashoffset .6s ease; }
+	#gate .core { fill: var(--gold); opacity: 0; transform-origin: 50px 50px; transition: opacity 1s ease; }
+	#gate .halo { stroke: var(--gold); opacity: 0; transform-origin: 50px 50px; }
+	#gate.ready .core { opacity: .9; animation: breathe 3.2s ease-in-out infinite; }
+	#gate.ready .halo { animation: halo 3.2s ease-out infinite; }
+	#gate.ready:hover .core { filter: drop-shadow(0 0 6px var(--gold)); }
+	body.playing #gate, body.ended #gate { opacity: 0; visibility: hidden; pointer-events: none; }
+	@keyframes breathe { 50% { transform: scale(.72); opacity: .55; } }
+	@keyframes halo { 0% { transform: scale(.6) rotate(45deg); opacity: .7; } 100% { transform: scale(1.9) rotate(45deg); opacity: 0; } }
+
+	/* 互动提示：只有一圈随指针移动的细环 */
+	#cursor { position: fixed; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%;
+		border: 1px solid rgba(217,178,106,.55); box-shadow: 0 0 18px rgba(217,178,106,.25); pointer-events: none;
+		opacity: 0; transition: opacity 1.2s ease, width .25s, height .25s, left .25s, top .25s; mix-blend-mode: screen; }
+	#cursor::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: var(--gold); }
+	#cursor.down { width: 22px; height: 22px; left: -11px; top: -11px; }
+	@media (hover: none) { #cursor { display: none; } }
+
+	/* 片尾：重播 */
+	#replay { position: fixed; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; border: 0; background: none; cursor: pointer;
+		opacity: 0; visibility: hidden; transition: opacity 2s ease 1s, visibility 2s; }
+	#replay svg { width: 100%; height: 100%; }
+	#replay:hover svg { filter: drop-shadow(0 0 8px var(--gold)); }
+	body.ended #replay { opacity: .85; visibility: visible; }
+
+	body.failed #gate svg { opacity: .25; }
+</style>
+</head>
+<body>
+	<div id="stage"></div>
+
+	<button id="gate" aria-label="开始">
+		<svg viewBox="0 0 100 100" fill="none" stroke-width="1">
+			<path class="track" d="M50 4 L96 50 L50 96 L4 50 Z" pathLength="100"/>
+			<path class="prog" d="M50 4 L96 50 L50 96 L4 50 Z" pathLength="100"/>
+			<rect class="halo" x="38" y="38" width="24" height="24"/>
+			<path class="core" d="M50 42 L58 50 L50 58 L42 50 Z"/>
+		</svg>
+	</button>
+
+	<button id="replay" aria-label="重播">
+		<svg viewBox="0 0 64 64" fill="none" stroke="#d9b26a" stroke-width="1">
+			<path d="M46 20 A18 18 0 1 0 50 34"/>
+			<path d="M46 12 L46 20 L38 20"/>
+		</svg>
+	</button>
+
+	<div id="cursor"></div>
+
+	<script type="module" src="app.js"></script>
+</body>
+</html>
