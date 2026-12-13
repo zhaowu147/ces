@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>inkstage</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:pointer}
+#stage{position:fixed;inset:0;background:#000}
+#stage canvas{position:absolute;display:block}
+#load{position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:1px solid rgba(255,255,255,.25);border-top-color:rgba(255,255,255,.8);border-radius:50%;animation:s 1s linear infinite;transition:opacity .4s}
+.ready #load{opacity:0;pointer-events:none}
+@keyframes s{to{transform:rotate(360deg)}}
+</style></head>
+<body><div id="stage"></div><div id="load"></div>
+<script src="app.js"></script>
+</body></html>
